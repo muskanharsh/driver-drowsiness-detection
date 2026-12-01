@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Driver Drowsiness &amp; Distraction Detection Portal</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Real-time driver drowsiness and distraction detection in the browser: eye closure, head turned left/right/up/down, eyes off the road, with audio alerts.">
+<style>
+:root{--navy:#0F1E36;--panel:#17294A;--line:#2A3B5C;--paper:#F5F6F2;--soft:#B9C4D6;--amber:#F2A93B;--green:#22C55E;--red:#EF4444;--orange:#F59E0B;--violet:#A78BFA}
+*{box-sizing:border-box}
+body{margin:0;background:var(--navy);color:var(--paper);font-family:"Segoe UI",Inter,Arial,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 28px;border-bottom:1px solid var(--line);background:#0B172B;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:14px}
+.logo{width:40px;height:40px;border-radius:50%;background:var(--amber);display:grid;place-items:center;font-size:22px}
+.brand h1{font-size:20px;margin:0}.brand p{margin:2px 0 0;font-size:13px;color:var(--soft)}
+.pill{padding:6px 14px;border-radius:999px;font-size:13px;font-weight:700;background:#1f3357;color:var(--soft)}
+.pill.live{background:#14532d;color:#86efac}
+main{display:grid;grid-template-columns:680px 1fr;gap:22px;padding:22px 28px;max-width:1440px;margin:auto}
+@media(max-width:1200px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card h2{font-size:14px;letter-spacing:2px;text-transform:uppercase;color:var(--amber);margin:0 0 12px}
+.cam{position:relative;width:640px;height:480px;max-width:100%;border-radius:12px;overflow:hidden;background:#000;margin:auto}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)}
+.cam .msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--soft);font-size:16px;padding:40px}
+.tag{position:absolute;left:12px;top:12px;padding:6px 12px;border-radius:8px;font-weight:800;font-size:15px;background:rgba(0,0,0,.55);display:none}
+.calib{position:absolute;left:0;right:0;top:0;padding:12px;text-align:center;font-weight:700;background:rgba(37,99,235,.92);display:none}
+.banner{position:absolute;left:0;right:0;bottom:0;padding:14px;text-align:center;font-weight:800;font-size:23px;display:none}
+.banner.l1{display:block;background:rgba(245,158,11,.95);color:#1a1200}
+.banner.l2{display:block;background:rgba(220,0,0,.95);color:#fff;animation:flash 1s infinite}
+.banner.d1{display:block;background:rgba(124,58,237,.95);color:#fff}
+.banner.d2{display:block;background:rgba(220,0,0,.95);color:#fff;animation:flash 1s infinite}
+@keyframes flash{50%{background:rgba(140,0,0,.95)}}
+.controls{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+button{border:0;border-radius:10px;padding:11px 16px;font-size:14px;font-weight:700;cursor:pointer;background:#24395f;color:var(--paper)}
+button.primary{background:var(--amber);color:#1a1200;font-size:16px;padding:13px 22px}
+button:hover{filter:brightness(1.1)}
+.right{display:flex;flex-direction:column;gap:18px}
+.status{display:flex;align-items:center;gap:18px}
+.dot{width:64px;height:64px;border-radius:50%;background:#334155;flex:none;box-shadow:0 0 0 6px rgba(255,255,255,.05)}
+.dot.awake{background:var(--green)}.dot.warn{background:var(--orange)}.dot.dist{background:var(--violet)}.dot.drowsy{background:var(--red);animation:flash 1s infinite}
+.status b{font-size:30px;display:block}.status span{color:var(--soft);font-size:14px}
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:16px}
+.m{background:#0F1E36;border-radius:10px;padding:10px;text-align:center}
+.m small{color:var(--soft);font-size:12px}.m b{display:block;font-size:21px;color:var(--amber);margin-top:4px}
+.twin{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.meterbox small{color:var(--soft);font-size:12px}
+.meter{height:10px;background:#0F1E36;border-radius:99px;margin-top:6px;overflow:hidden;position:relative}
+.meter i{display:block;height:100%;width:0;transition:width .1s}
+#bar{background:linear-gradient(90deg,var(--green),var(--orange),var(--red))}
+#dbar{background:linear-gradient(90deg,var(--green),var(--violet),var(--red))}
+.meter .tk{position:absolute;top:0;bottom:0;width:2px;background:#fff}
+.radarwrap{display:flex;gap:18px;align-items:center}
+.radar{position:relative;width:150px;height:150px;border-radius:50%;background:#0F1E36;border:2px solid var(--line);flex:none}
+.radar .zone{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;border:2px dashed #3f8f5f}
+.radar .ax{position:absolute;background:var(--line)}
+.radar .lbl{position:absolute;font-size:11px;color:var(--soft)}
+.radar .pt{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--green);transition:transform .08s,background .2s}
+.radar .pt.off{background:var(--violet)}
+.dir b{font-size:26px;display:block}.dir span{color:var(--soft);font-size:13px}
+.levels{display:grid;gap:9px}
+.lvl{display:flex;gap:12px;align-items:center;background:#0F1E36;border-radius:12px;padding:11px 12px;border-left:5px solid}
+.lvl b{display:block;font-size:15px}.lvl p{margin:3px 0 0;font-size:13px;color:var(--soft)}
+.lvl button{margin-left:auto;flex:none;padding:8px 12px;font-size:12px}
+.pipe{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.step{background:#0F1E36;border-radius:10px;padding:10px 6px;text-align:center;font-size:12px;color:var(--soft);border:2px solid transparent;transition:.15s}
+.step b{display:block;color:var(--paper);font-size:13px;margin-bottom:3px}
+.step.on{border-color:var(--green)}.step.alert{border-color:var(--red)}
+.log{max-height:150px;overflow:auto;font-size:13px;font-family:Consolas,monospace}
+.log div{padding:5px 0;border-bottom:1px solid var(--line);color:var(--soft)}
+.log .w{color:#fcd34d}.log .c{color:#fca5a5}.log .ok{color:#86efac}.log .d{color:#c4b5fd}
+footer{text-align:center;color:#6b7c99;font-size:12px;padding:10px 0 20px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">👁</div><div><h1>Driver Drowsiness &amp; Distraction Detection</h1><p>Real-time driver monitoring in the browser · Muskan Harsh · 23ERWCS055</p></div></div>
+  <span class="pill" id="pill">SYSTEM IDLE</span>
+</header>
+<main>
+  <section class="card">
+    <h2>Live Driver Camera</h2>
+    <div class="cam">
+      <video id="v" autoplay playsinline muted></video>
+      <canvas id="c" width="640" height="480"></canvas>
+      <div class="msg" id="msg">Click <b>&nbsp;📷 Open Camera&nbsp;</b> to turn on your webcam.<br><br>No camera? Use <b>&nbsp;Demo Mode&nbsp;</b> to simulate a driver.</div>
+      <div class="tag" id="tag"></div>
+      <div class="calib" id="calib">Calibrating… look straight ahead at the screen</div>
+      <div class="banner" id="ban"></div>
+    </div>
+    <div class="controls">
+      <button class="primary" id="start">📷 Open Camera &amp; Start Detection</button>
+      <button id="demo">🎬 Demo Mode</button>
+      <button id="recal">🎯 Recalibrate</button>
+      <button id="stop">■ Stop</button>
+      <button id="mute">🔊 Sound: ON</button>
+    </div>
+    <div class="card" style="margin-top:16px;background:#0F1E36">
+      <h2>How It Works – Live Pipeline</h2>
+      <div class="pipe">
+        <div class="step" id="s1"><b>1. Capture</b>Webcam frame</div>
+        <div class="step" id="s2"><b>2. Face</b>478 landmarks</div>
+        <div class="step" id="s3"><b>3. Eyes</b>Eye openness</div>
+        <div class="step" id="s4"><b>4. Head</b>Pose &amp; gaze</div>
+        <div class="step" id="s5"><b>5. Classify</b>Awake / Drowsy / Distracted</div>
+        <div class="step" id="s6"><b>6. Alert</b>Timer &gt; limit</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="right">
+    <div class="card">
+      <h2>Driver Status</h2>
+      <div class="status"><div class="dot" id="dot"></div><div><b id="st">Not monitoring</b><span id="sts">Open the camera or start demo mode</span></div></div>
+      <div class="metrics">
+        <div class="m"><small>Eye openness</small><b id="ear">–</b></div>
+        <div class="m"><small>Eyes closed</small><b id="cf">0.0 s</b></div>
+        <div class="m"><small>Looking away</small><b id="df">0.0 s</b></div>
+        <div class="m"><small>Blinks</small><b id="bl">0</b></div>
+        <div class="m"><small>Alerts</small><b id="al">0</b></div>
+      </div>
+      <div class="twin">
+        <div class="meterbox"><small>Drowsiness timer (warning 0.5 s · critical 1.5 s)</small><div class="meter"><i id="bar"></i><span class="tk" style="left:20%"></span><span class="tk" style="left:60%"></span></div></div>
+        <div class="meterbox"><small>Distraction timer (warning 2 s · critical 3.5 s)</small><div class="meter"><i id="dbar"></i><span class="tk" style="left:40%"></span><span class="tk" style="left:70%"></span></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Attention Radar – where the driver is looking</h2>
+      <div class="radarwrap">
+        <div class="radar">
+          <div class="ax" style="left:50%;top:6px;bottom:6px;width:1px"></div>
+          <div class="ax" style="top:50%;left:6px;right:6px;height:1px"></div>
+          <div class="zone"></div>
+          <span class="lbl" style="left:50%;top:4px;transform:translateX(-50%)">UP</span>
+          <span class="lbl" style="left:50%;bottom:4px;transform:translateX(-50%)">DOWN</span>
+          <span class="lbl" style="left:5px;top:50%;transform:translateY(-50%)">L</span>
+          <span class="lbl" style="right:5px;top:50%;transform:translateY(-50%)">R</span>
+          <div class="pt" id="pt"></div>
+        </div>
+        <div class="dir"><b id="dirTxt">–</b><span id="dirSub">Inside the green circle = eyes on the road. Outside it for more than 2 seconds = distraction alert. Quick mirror checks are allowed.</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Alert Levels – click Test to hear each one</h2>
+      <div class="levels">
+        <div class="lvl" style="border-color:var(--green)"><div><b>🟢 Attentive</b><p>Eyes open, looking ahead, normal blinking. No sound.</p></div></div>
+        <div class="lvl" style="border-color:var(--orange)"><div><b>🟠 Drowsy – Warning</b><p>Eyes closed ~0.5 s. Beeping tone.</p></div><button onclick="testAlert('drowsy',1)">▶ Test</button></div>
+        <div class="lvl" style="border-color:var(--red)"><div><b>🔴 Drowsy – Critical</b><p>Eyes closed ~1.5 s. Siren + voice “Wake up!”</p></div><button onclick="testAlert('drowsy',2)">▶ Test</button></div>
+        <div class="lvl" style="border-color:var(--violet)"><div><b>🟣 Distracted – Warning</b><p>Looking left, right, up, down or away for 2 s. Double chime.</p></div><button onclick="testAlert('dist',1)">▶ Test</button></div>
+        <div class="lvl" style="border-color:#DC2626"><div><b>🔴 Distracted – Critical</b><p>Looking away for 3.5 s. Buzzer + voice “Eyes on the road!”</p></div><button onclick="testAlert('dist',2)">▶ Test</button></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Event Log</h2>
+      <div class="log" id="log"><div>System ready.</div></div>
+    </div>
+  </section>
+</main>
+<footer>Pipeline: webcam → face landmarks (MediaPipe) → eye openness (EAR) + head pose &amp; gaze → timers → audio-visual alert · Runs fully in your browser; no video is uploaded or stored.</footer>
+
+<script type="module">
+const $=id=>document.getElementById(id);
+/* ---------- settings ---------- */
+const L=[33,160,158,133,153,144], R=[362,385,387,263,373,380];
+const EAR_T=0.21;                       // below = eye closed
+const DROWSY_WARN=0.5, DROWSY_CRIT=1.5; // seconds of eye closure
+const DIST_WARN=2.0, DIST_CRIT=3.5;     // seconds looking away
+const YAW_T=0.10, PITCH_T=0.08, GAZE_T=0.17; // deviation from calibrated straight-ahead
+const CALIB_SECS=2.0;
+
+let lm=null, stream=null, running=false, demo=false, sound=true;
+let closedSince=null, distSince=null, blinks=0, alerts=0, kind='', level=0;
+let base={yaw:0.5,pitch:0.35,gaze:0.5}, calib=null, sm=null;
+
+/* ---------- sound ---------- */
+let ac=null, osc=null, timer=null;
+function ctx(){ if(!ac) ac=new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended') ac.resume(); return ac; }
+function stopSound(){ if(timer){clearInterval(timer);timer=null;} if(osc){try{osc.stop()}catch(e){} osc=null;} try{speechSynthesis.cancel()}catch(e){} }
+function tone(f,ms,type='square',vol=.15,delay=0){ const a=ctx(),o=a.createOscillator(),g=a.createGain(); o.type=type;o.frequency.value=f;g.gain.value=vol;o.connect(g).connect(a.destination);const t=a.currentTime+delay;o.start(t);o.stop(t+ms/1000); }
+function siren(lo,hi,type){ const a=ctx(); osc=a.createOscillator(); const g=a.createGain(); osc.type=type; g.gain.value=.2; osc.connect(g).connect(a.destination); osc.start(); let up=true; timer=setInterval(()=>{ osc.frequency.setValueAtTime(up?hi:lo,a.currentTime); up=!up; },350); }
+function say(t){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); u.rate=1; speechSynthesis.speak(u);}catch(e){} }
+function playAlert(k,l){
+  stopSound(); if(!sound||!l) return;
+  if(k==='drowsy'&&l===1){ tone(880,180); timer=setInterval(()=>tone(880,180),600); }
+  if(k==='drowsy'&&l===2){ siren(700,1200,'sawtooth'); say('Wake up! Drowsiness detected. Please take a break.'); }
+  if(k==='dist'&&l===1){ const chime=()=>{tone(660,140,'sine',.25);tone(990,180,'sine',.25,.16);}; chime(); timer=setInterval(chime,900); }
+  if(k==='dist'&&l===2){ siren(500,900,'square'); say('Eyes on the road! Please look ahead.'); }
+}
+window.testAlert=(k,l)=>{ ctx(); setAlert(k,l,true,'looking left (test)'); setTimeout(()=>{ if(!running) setAlert('',0,true); },3500); };
+
+/* ---------- ui helpers ---------- */
+function log(t,c=''){ const d=document.createElement('div'); d.className=c; d.textContent=new Date().toLocaleTimeString()+'  '+t; $('log').prepend(d); }
+function setAlert(k,l,force=false,why=''){
+  if(k===kind&&l===level&&!force) return;
+  if(l>0&&(l>level||k!==kind)){ alerts++; $('al').textContent=alerts;
+    const msg=k==='drowsy'?(l===2?'CRITICAL – eyes closed ~1.5 s':'WARNING – eyes closing'):(l===2?'CRITICAL DISTRACTION – '+why:'DISTRACTION WARNING – '+why);
+    log(msg, k==='dist'?(l===2?'c':'d'):(l===2?'c':'w')); }
+  if(l===0&&level>0) log('Driver attentive again – alert cleared','ok');
+  kind=l?k:''; level=l; playAlert(k,l);
+  const b=$('ban');
+  if(!l){ b.className='banner'; b.textContent=''; }
+  else if(k==='drowsy'){ b.className='banner l'+l; b.textContent=l===2?'⚠ DROWSINESS ALERT! WAKE UP! ⚠':'Warning: eyes closing – stay alert'; }
+  else { b.className='banner d'+l; b.textContent=l===2?'⚠ EYES ON THE ROAD! ⚠':'Distracted: '+why; }
+  $('s6').className='step'+(l?' alert':'');
+}
+function setStatus(state,sub,cls){ $('dot').className='dot '+(cls||''); $('st').textContent=state; $('sts').textContent=sub; }
+const tag=(t,col)=>{ const e=$('tag'); if(!t){e.style.display='none';return;} e.style.display='block'; e.textContent=t; e.style.color=col; };
+
+/* ---------- decision logic (shared by camera and demo) ---------- */
+function decide(f,now){
+  // f: {face, ear, yawDev, pitchDev, gazeDev}
+  const closed=f.face&&f.ear<EAR_T;
+  // drowsiness timer
+  if(closed){ if(closedSince===null) closedSince=now; }
+  else { if(closedSince!==null&&now-closedSince<DROWSY_WARN&&now-closedSince>0.04){ blinks++; $('bl').textContent=blinks; } closedSince=null; }
+  const cT=closedSince===null?0:now-closedSince;
+  // distraction: head turned / tilted, eyes looking sideways, or no face
+  let dir='', why='';
+  if(!f.face){ dir='AWAY'; why='face not visible'; }
+  else if(!closed){
+    if(f.yawDev<-YAW_T) dir='RIGHT'; else if(f.yawDev>YAW_T) dir='LEFT';
+    else if(f.pitchDev>PITCH_T) dir='DOWN'; else if(f.pitchDev<-PITCH_T) dir='UP';
+    else if(f.gazeDev<-GAZE_T) dir='RIGHT'; else if(f.gazeDev>GAZE_T) dir='LEFT';
+    if(dir) why='looking '+dir.toLowerCase()+(Math.abs(f.yawDev)<=YAW_T&&Math.abs(f.pitchDev)<=PITCH_T?' (eyes)':'');
+  }
+  if(dir){ if(distSince===null) distSince=now; } else distSince=null;
+  const dT=distSince===null?0:now-distSince;
+  // levels
+  const dL=cT>=DROWSY_CRIT?2:cT>=DROWSY_WARN?1:0;
+  const xL=dT>=DIST_CRIT?2:dT>=DIST_WARN?1:0;
+  if(dL>=xL&&dL>0) setAlert('drowsy',dL); else if(xL>0) setAlert('dist',xL,false,why); else setAlert('',0);
+  // ui
+  $('ear').textContent=f.face?f.ear.toFixed(2):'–';
+  $('cf').textContent=cT.toFixed(1)+' s'; $('df').textContent=dT.toFixed(1)+' s';
+  $('bar').style.width=Math.min(cT/2.5*100,100)+'%'; $('dbar').style.width=Math.min(dT/5*100,100)+'%';
+  const px=f.face?Math.max(-62,Math.min(62,(-f.yawDev-f.gazeDev*0.6)*380)):0;
+  const py=f.face?Math.max(-62,Math.min(62,f.pitchDev*520)):0;
+  $('pt').style.transform=`translate(${px}px,${py}px)`; $('pt').className='pt'+(dir?' off':'');
+  $('dirTxt').textContent=!f.face?'Face not visible':closed?'Eyes closed':dir?('Looking '+dir):'Looking ahead ✓';
+  ['s1','s2','s3','s4','s5'].forEach((s,i)=>$(s).className='step'+((i===0||f.face)?' on':''));
+  if(level&&kind==='drowsy'){ setStatus('DROWSY',level===2?'Eyes closed too long – critical alert':'Eyes closing – first warning',level===2?'drowsy':'warn'); tag('DROWSY','#ff6b6b'); }
+  else if(level&&kind==='dist'){ setStatus('DISTRACTED',why+(level===2?' – critical alert':' – warning'),level===2?'drowsy':'dist'); tag('DISTRACTED: '+dir,'#c4b5fd'); }
+  else if(!f.face){ setStatus('NO FACE','Driver not visible – distraction timer running',''); tag('NO FACE','#ffc800'); }
+  else if(dir){ setStatus('GLANCE',why+' – allowed for 2 s','dist'); tag('LOOKING '+dir,'#c4b5fd'); }
+  else { setStatus('ATTENTIVE', closed?'Blink detected (ignored)':'Eyes open and on the road','awake'); tag(closed?'BLINK':'ATTENTIVE','#4ade80'); }
+}
+
+/* ---------- camera mode ---------- */
+const g=$('c').getContext('2d');
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const earOf=(p,i)=>(dist(p[i[1]],p[i[5]])+dist(p[i[2]],p[i[4]]))/(2*dist(p[i[0]],p[i[3]]));
+function measure(p){
+  const ear=(earOf(p,L)+earOf(p,R))/2;
+  const yaw=(p[1].x-p[234].x)/((p[454].x-p[234].x)||1e-6);      // nose position between cheeks
+  const pitch=(p[1].y-(p[33].y+p[263].y)/2)/((p[454].x-p[234].x)||1e-6); // nose drop below the eye line (mouth-independent)
+  let gaze=0.5;
+  if(p.length>=478){ const g1=(p[468].x-p[33].x)/((p[133].x-p[33].x)||1e-6), g2=(p[473].x-p[362].x)/((p[263].x-p[362].x)||1e-6); gaze=(g1+g2)/2; }
+  return {ear,yaw,pitch,gaze};
+}
+$('start').onclick=async()=>{
+  ctx(); stopAll(); $('msg').style.display='grid'; $('msg').innerHTML='Opening camera… click <b>&nbsp;Allow&nbsp;</b> if the browser asks.';
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'},audio:false});
+    $('v').srcObject=stream; await $('v').play();
+    $('msg').style.display='none'; running=true; demo=false; live('● LIVE – CAMERA'); log('Camera opened','ok');
+    $('s1').className='step on'; setStatus('CAMERA ON','Loading the AI face-landmark model…','');
+  }catch(e){
+    $('msg').innerHTML='Camera could not open: '+e.name+'.<br><br>Allow camera access (camera icon in the address bar), close other apps using the camera, and try again.<br><br>Or use <b>&nbsp;Demo Mode</b>.';
+    log('Camera error: '+e.name,'c'); return;
+  }
+  try{
+    if(!lm){ const { FaceLandmarker, FilesetResolver } = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+      const fs=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+      lm=await FaceLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:'CPU'},runningMode:'VIDEO',numFaces:1}); }
+    if(!running||demo) return;
+    log('Detection model loaded','ok'); startCalib(); loop();
+  }catch(e){ setStatus('CAMERA ON','Model could not load – check internet connection',''); log('Model error: '+e.message+' (needs internet)','c'); }
+};
+function startCalib(){ calib={t0:performance.now(),n:0,yaw:0,pitch:0,gaze:0}; $('calib').style.display='block'; log('Calibrating – look straight ahead'); }
+function loop(){
+  if(!running||demo||!lm) return;
+  const v=$('v'); const now=performance.now()/1000;
+  if(v.readyState>=2){
+    const res=lm.detectForVideo(v,performance.now()); g.clearRect(0,0,640,480);
+    let f={face:false,ear:0,yawDev:0,pitchDev:0,gazeDev:0};
+    if(res.faceLandmarks&&res.faceLandmarks.length){
+      const p=res.faceLandmarks[0], m=measure(p);
+      sm=sm?{ear:m.ear,yaw:sm.yaw*.6+m.yaw*.4,pitch:sm.pitch*.6+m.pitch*.4,gaze:sm.gaze*.6+m.gaze*.4}:m;
+      if(calib){ calib.n++; calib.yaw+=sm.yaw; calib.pitch+=sm.pitch; calib.gaze+=sm.gaze;
+        if(performance.now()-calib.t0>CALIB_SECS*1000&&calib.n>10){ base={yaw:calib.yaw/calib.n,pitch:calib.pitch/calib.n,gaze:calib.gaze/calib.n}; calib=null; $('calib').style.display='none'; log('Calibration done – monitoring started','ok'); } }
+      f={face:true,ear:m.ear,yawDev:sm.yaw-base.yaw,pitchDev:sm.pitch-base.pitch,gazeDev:sm.gaze-base.gaze};
+      // draw boxes
+      const xs=p.map(q=>q.x*640), ys=p.map(q=>q.y*480);
+      const closed=m.ear<EAR_T;
+      g.lineWidth=3; g.strokeStyle=(kind==='dist')?'#A78BFA':'#FF8C00';
+      g.strokeRect(Math.min(...xs),Math.min(...ys),Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));
+      for(const eye of [L,R]){ const ex=eye.map(i=>p[i].x*640), ey=eye.map(i=>p[i].y*480);
+        g.strokeStyle=closed?'#FF2828':'#00DC00'; g.strokeRect(Math.min(...ex)-10,Math.min(...ey)-12,Math.max(...ex)-Math.min(...ex)+20,Math.max(...ey)-Math.min(...ey)+24); }
+      // nose direction line
+      g.strokeStyle='#38BDF8'; g.lineWidth=3; g.beginPath(); const nx=p[1].x*640, ny=p[1].y*480;
+      g.moveTo(nx,ny); g.lineTo(nx+(f.yawDev+f.gazeDev*0.5)*600,ny+f.pitchDev*700); g.stroke();
+    } else sm=null;
+    if(!calib) decide(f,now); else { $('ear').textContent=f.face?f.ear.toFixed(2):'–'; setStatus('CALIBRATING','Look straight ahead for 2 seconds',''); }
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ---------- demo mode (simulated driver, no camera) ---------- */
+// script (20 s loop): attentive → 2 blinks → eyes closed (drowsy) → look left (distracted) → look down (phone) → attentive
+let dt=null, t0=0;
+$('demo').onclick=()=>{
+  ctx(); stopAll(); $('msg').style.display='none'; demo=true; running=true; live('● LIVE – DEMO MODE'); t0=performance.now(); log('Demo mode started (simulated driver)','ok');
+  dt=setInterval(()=>{
+    const now=performance.now()/1000, s=((performance.now()-t0)/1000)%21;
+    const closed=(s>2&&s<2.2)||(s>3.5&&s<3.7)||(s>5&&s<7.3);
+    let hx=0, hy=0;
+    if(s>8.5&&s<12.8) hx=Math.min(1,(s-8.5)*4)*Math.min(1,(12.8-s)*4);   // turn left
+    if(s>14&&s<18.2) hy=Math.min(1,(s-14)*4)*Math.min(1,(18.2-s)*4);     // look down (phone)
+    drawFace(closed,hx,hy);
+    decide({face:true,ear:closed?0.12:0.30,yawDev:hx*0.2,pitchDev:hy*0.15,gazeDev:0},now);
+  },1000/30);
+};
+function drawFace(closed,hx,hy){
+  // drawn un-mirrored because the canvas is shown mirrored; hx>0 = driver turns to their LEFT
+  g.save(); g.setTransform(-1,0,0,1,640,0);
+  const grd=g.createLinearGradient(0,0,0,480); grd.addColorStop(0,'#2b3a52'); grd.addColorStop(1,'#46566e'); g.fillStyle=grd; g.fillRect(0,0,640,480);
+  g.fillStyle='#24467a'; g.beginPath(); g.ellipse(320,520,190,150,0,0,7); g.fill();
+  const ox=-hx*55, oy=hy*40;   // feature offset (mirror flips it back on screen)
+  g.fillStyle='#2a1c15'; g.beginPath(); g.ellipse(320-ox*0.3,200,105,120,0,0,7); g.fill();
+  g.fillStyle='#e0ac8c'; g.beginPath(); g.ellipse(320,235,90-Math.abs(hx)*12,115,0,0,7); g.fill();
+  g.fillStyle='#2a1c15'; g.beginPath(); g.ellipse(320-ox*0.3,140+oy*0.2,85,40,0,Math.PI,0); g.fill();
+  for(const x0 of [285,355]){ const x=x0+ox, y=215+oy;
+    g.strokeStyle='#3b2a20'; g.lineWidth=4; g.beginPath(); g.moveTo(x-20,y-25); g.lineTo(x+18,y-28); g.stroke();
+    if(!closed){ g.fillStyle='#fafafa'; g.beginPath(); g.ellipse(x,y,19,10,0,0,7); g.fill(); g.fillStyle='#4a2e1e'; g.beginPath(); g.arc(x+ox*0.12,y+oy*0.1,8,0,7); g.fill(); g.fillStyle='#000'; g.beginPath(); g.arc(x+ox*0.12,y+oy*0.1,4,0,7); g.fill(); }
+    else { g.strokeStyle='#4a2e1e'; g.lineWidth=3; g.beginPath(); g.arc(x,y-3,18,0.2,Math.PI-0.2); g.stroke(); }
+    g.lineWidth=3; g.strokeStyle=closed?'#FF2828':'#00DC00'; g.strokeRect(x-28,y-17,56,36);
+  }
+  g.strokeStyle='#b88468'; g.lineWidth=3; g.beginPath(); g.moveTo(322+ox,225+oy); g.lineTo(314+ox*1.4,265+oy); g.lineTo(328+ox*1.2,267+oy); g.stroke();
+  g.strokeStyle='#a55'; g.beginPath(); closed?g.arc(320+ox,305+oy,16,1.2*Math.PI,1.8*Math.PI):g.arc(320+ox,285+oy,22,0.2*Math.PI,0.8*Math.PI); g.stroke();
+  if(hy>0.3){ g.fillStyle='#111827'; g.fillRect(250,400,90,60); g.fillStyle='#60A5FA'; g.fillRect(256,406,78,48); } // phone in hand
+  g.lineWidth=3; g.strokeStyle=kind==='dist'?'#A78BFA':'#FF8C00'; g.strokeRect(225,115,190,240);
+  g.restore();
+}
+
+/* ---------- controls ---------- */
+function live(t){ $('pill').textContent=t; $('pill').className='pill live'; }
+function stopAll(){ running=false; demo=false; if(dt){clearInterval(dt);dt=null;} if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;} closedSince=null; distSince=null; calib=null; sm=null; $('calib').style.display='none'; setAlert('',0); tag(''); g.clearRect(0,0,640,480); }
+$('stop').onclick=()=>{ stopAll(); $('pill').textContent='SYSTEM IDLE'; $('pill').className='pill'; setStatus('Not monitoring','Open the camera or start demo mode',''); $('msg').style.display='grid'; $('msg').innerHTML='Monitoring stopped.'; log('Monitoring stopped'); };
+$('recal').onclick=()=>{ if(running&&!demo&&lm){ setAlert('',0); distSince=null; startCalib(); } else log('Recalibrate works in camera mode'); };
+$('mute').onclick=()=>{ sound=!sound; $('mute').textContent=sound?'🔊 Sound: ON':'🔇 Sound: OFF'; playAlert(kind,sound?level:0); };
+</script>
+</body>
+</html>
